@@ -1,0 +1,1189 @@
+# ─────────────────────────────────────────────
+# Admissions Suite — Monorepo Scaffolding
+# (Identity.Api, Admissions.Api, Catalog.Api, Notifications.Worker, Shared libs)
+# .NET 8 + EF Core + JWT + Quartz + NLog + HealthChecks
+# ─────────────────────────────────────────────
+
+# 📁 Repository Tree
+
+repo/
+├─ README.md
+├─ .gitignore
+├─ .editorconfig
+├─ Directory.Build.props
+├─ Directory.Packages.props
+├─ docker/
+│  ├─ docker-compose.yml
+│  └─ env.sample
+├─ scripts/
+│  ├─ setup-sln.ps1
+│  └─ setup-sln.sh
+├─ src/
+│  ├─ Identity.Api/
+│  │  ├─ Identity.Api.csproj
+│  │  ├─ Program.cs
+│  │  ├─ appsettings.json
+│  │  ├─ appsettings.Development.json
+│  │  ├─ Controllers/
+│  │  │  ├─ AuthController.cs
+│  │  │  └─ AdminController.cs
+│  │  ├─ Data/
+│  │  │  ├─ IdentityDbContext.cs
+│  │  │  └─ Seed/IdentitySeeder.cs
+│  │  ├─ Services/
+│  │  │  ├─ JwtTokenService.cs
+│  │  │  └─ PasswordService.cs
+│  │  └─ NLog.config
+│  ├─ Admissions.Api/
+│  │  ├─ Admissions.Api.csproj
+│  │  ├─ Program.cs
+│  │  ├─ appsettings.json
+│  │  ├─ appsettings.Development.json
+│  │  ├─ Controllers/
+│  │  │  ├─ ApplicantController.cs
+│  │  │  ├─ DocumentsController.cs
+│  │  │  ├─ SelectedProgramsController.cs
+│  │  │  └─ StaffAdmissionsController.cs
+│  │  ├─ Data/
+│  │  │  ├─ AdmissionsDbContext.cs
+│  │  │  └─ Seed/AdmissionsSeeder.cs
+│  │  ├─ Domain/
+│  │  │  ├─ Entities.cs
+│  │  │  └─ Enums.cs
+│  │  ├─ Services/
+│  │  │  ├─ NotificationQueue.cs
+│  │  │  └─ BusinessRules.cs
+│  │  └─ NLog.config
+│  ├─ Catalog.Api/
+│  │  ├─ Catalog.Api.csproj
+│  │  ├─ Program.cs
+│  │  ├─ appsettings.json
+│  │  ├─ appsettings.Development.json
+│  │  ├─ Controllers/
+│  │  │  ├─ FacultiesController.cs
+│  │  │  ├─ ProgramsController.cs
+│  │  │  ├─ EducationLevelsController.cs
+│  │  │  └─ DocumentTypesController.cs
+│  │  ├─ Data/
+│  │  │  ├─ CatalogDbContext.cs
+│  │  │  └─ Seed/CatalogSeeder.cs
+│  │  ├─ External/
+│  │  │  ├─ OneCClient.cs
+│  │  │  └─ Dtos.cs
+│  │  ├─ Jobs/
+│  │  │  └─ CatalogSyncJob.cs
+│  │  └─ NLog.config
+│  ├─ Notifications.Worker/
+│  │  ├─ Notifications.Worker.csproj
+│  │  ├─ Program.cs
+│  │  ├─ appsettings.json
+│  │  ├─ appsettings.Development.json
+│  │  ├─ Services/
+│  │  │  ├─ EmailSender.cs
+│  │  │  └─ NotificationDispatcher.cs
+│  │  └─ NLog.config
+│  └─ Shared/
+│     ├─ Shared.Domain/
+│     │  ├─ Shared.Domain.csproj
+│     │  └─ Abstractions.cs
+│     ├─ Shared.Contracts/
+│     │  ├─ Shared.Contracts.csproj
+│     │  └─ Contracts.cs
+│     └─ Shared.Infrastructure/
+│        ├─ Shared.Infrastructure.csproj
+│        ├─ Ef/
+│        │  ├─ BaseEntity.cs
+│        │  ├─ BaseDbContext.cs
+│        │  └─ PagedResult.cs
+│        ├─ Email/
+│        │  ├─ IEmailSender.cs
+│        │  └─ SmtpEmailSender.cs
+│        ├─ Auth/
+│        │  └─ JwtOptions.cs
+│        ├─ Observability/
+│        │  └─ LoggingExtensions.cs
+│        └─ Mapping/
+│           └─ MappingExtensions.cs
+└─ tests/
+   ├─ Identity.Tests/Identity.Tests.csproj
+   ├─ Admissions.Tests/Admissions.Tests.csproj
+   └─ Catalog.Tests/Catalog.Tests.csproj
+
+
+# ─────────────────────────────────────────────
+# Root Files
+# ─────────────────────────────────────────────
+
+--- a/.gitignore
+# Visual Studio + dotnet + Rider basic
+bin/
+obj/
+*.user
+*.suo
+.vscode/
+.idea/
+*.DS_Store
+*.swp
+*.log
+TestResults/
+Dockerfile.*
+
+--- a/.editorconfig
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+indent_size = 2
+dotnet_style_qualification_for_field = false:suggestion
+csharp_new_line_before_open_brace = all
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_prefer_braces = true:suggestion
+
+--- a/Directory.Build.props
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.8" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="NLog.Web.AspNetCore" Version="5.3.11" />
+    <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" />
+    <PackageReference Include="Quartz.Extensions.Hosting" Version="3.8.1" />
+    <PackageReference Include="AspNetCore.HealthChecks.UI.Client" Version="8.0.1" />
+  </ItemGroup>
+</Project>
+
+--- a/Directory.Packages.props
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
+
+--- a/README.md
+# Admissions Suite (Monorepo)
+
+Three APIs + a worker:
+- **Identity.Api** — JWT auth (access + refresh), roles (Applicant, Manager, HeadManager, Admin), manager CRUD.
+- **Admissions.Api** — applicant profiles, documents & scans, admissions, selected programs, staff views, status changes, notification queue.
+- **Catalog.Api** — reference data, Quartz job for daily sync from external service.
+- **Notifications.Worker** (optional) — polls DB or reads MQ and sends email.
+
+**Stack**: .NET 8, EF Core, PostgreSQL, Quartz, NLog, Swagger, HealthChecks.
+
+## Getting Started
+```bash
+# 1) generate solution & add projects
+./scripts/setup-sln.sh      # or: pwsh ./scripts/setup-sln.ps1
+
+# 2) start infra & run migrations later
+docker compose -f docker/docker-compose.yml up -d
+
+# 3) run projects
+cd src/Identity.Api && dotnet run
+cd src/Catalog.Api && dotnet run
+cd src/Admissions.Api && dotnet run
+```
+
+## Configuration
+Copy `docker/env.sample` to `.env` or set variables in your shell. Each API has `appsettings.json` with placeholders for DB, JWT, SMTP.
+
+## Health Checks
+- `/health` (overall)
+- `/health/ready` (dependencies)
+- `/health/live` (liveness)
+
+## Migrations (example)
+```bash
+cd src/Admissions.Api
+dotnet ef migrations add Initial --startup-project . --context AdmissionsDbContext
+dotnet ef database update --startup-project . --context AdmissionsDbContext
+```
+
+
+# ─────────────────────────────────────────────
+# Scripts
+# ─────────────────────────────────────────────
+
+--- a/scripts/setup-sln.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+root_dir=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root_dir"
+
+# Create solution
+if [ ! -f "AdmissionsSuite.sln" ]; then
+  dotnet new sln -n AdmissionsSuite
+fi
+
+# Add projects
+add() { dotnet sln add "$1"; }
+
+add src/Shared/Shared.Domain/Shared.Domain.csproj
+add src/Shared/Shared.Contracts/Shared.Contracts.csproj
+add src/Shared/Shared.Infrastructure/Shared.Infrastructure.csproj
+add src/Identity.Api/Identity.Api.csproj
+add src/Catalog.Api/Catalog.Api.csproj
+add src/Admissions.Api/Admissions.Api.csproj
+add src/Notifications.Worker/Notifications.Worker.csproj || true
+
+# Test projects (optional)
+[ -f tests/Identity.Tests/Identity.Tests.csproj ] && add tests/Identity.Tests/Identity.Tests.csproj || true
+[ -f tests/Admissions.Tests/Admissions.Tests.csproj ] && add tests/Admissions.Tests/Admissions.Tests.csproj || true
+[ -f tests/Catalog.Tests/Catalog.Tests.csproj ] && add tests/Catalog.Tests/Catalog.Tests.csproj || true
+
+echo "Solution wired. Run 'dotnet restore' now."
+
+--- a/scripts/setup-sln.ps1
+param()
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Set-Location $root
+
+if (-not (Test-Path "AdmissionsSuite.sln")) {
+  dotnet new sln -n AdmissionsSuite
+}
+
+function AddProj($p) { dotnet sln add $p }
+
+AddProj "src/Shared/Shared.Domain/Shared.Domain.csproj"
+AddProj "src/Shared/Shared.Contracts/Shared.Contracts.csproj"
+AddProj "src/Shared/Shared.Infrastructure/Shared.Infrastructure.csproj"
+AddProj "src/Identity.Api/Identity.Api.csproj"
+AddProj "src/Catalog.Api/Catalog.Api.csproj"
+AddProj "src/Admissions.Api/Admissions.Api.csproj"
+if (Test-Path "src/Notifications.Worker/Notifications.Worker.csproj") { AddProj "src/Notifications.Worker/Notifications.Worker.csproj" }
+
+if (Test-Path "tests/Identity.Tests/Identity.Tests.csproj") { AddProj "tests/Identity.Tests/Identity.Tests.csproj" }
+if (Test-Path "tests/Admissions.Tests/Admissions.Tests.csproj") { AddProj "tests/Admissions.Tests/Admissions.Tests.csproj" }
+if (Test-Path "tests/Catalog.Tests/Catalog.Tests.csproj") { AddProj "tests/Catalog.Tests/Catalog.Tests.csproj" }
+
+Write-Host "Solution wired. Run 'dotnet restore'."
+
+
+# ─────────────────────────────────────────────
+# Docker
+# ─────────────────────────────────────────────
+
+--- a/docker/env.sample
+# Copy to .env and tweak
+POSTGRES_PASSWORD=postgres
+POSTGRES_USER=postgres
+POSTGRES_DB=admissions
+SMTP_HOST=maildev
+SMTP_PORT=1025
+JWT_ISSUER=uni
+JWT_AUDIENCE=uni-clients
+JWT_KEY=dev-secret-change-me
+
+--- a/docker/docker-compose.yml
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-admissions}
+    ports: [ "5432:5432" ]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U $$POSTGRES_USER"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  maildev:
+    image: maildev/maildev
+    ports: [ "1080:1080", "1025:1025" ]
+
+# You can add service containers for the APIs here once Dockerfiles are added
+
+
+# ─────────────────────────────────────────────
+# Shared Libraries
+# ─────────────────────────────────────────────
+
+--- a/src/Shared/Shared.Domain/Shared.Domain.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+
+--- a/src/Shared/Shared.Domain/Abstractions.cs
+namespace Shared.Domain;
+
+public abstract class Entity
+{
+    public Guid Id { get; set; }
+}
+
+public interface IAggregateRoot {}
+
+--- a/src/Shared/Shared.Contracts/Shared.Contracts.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Shared.Domain\Shared.Domain.csproj" />
+  </ItemGroup>
+</Project>
+
+--- a/src/Shared/Shared.Contracts/Contracts.cs
+namespace Shared.Contracts;
+
+public record PagedRequest(int Page = 1, int Size = 20, string? Q = null);
+public record PagedResponse<T>(IEnumerable<T> Items, int Page, int Size, int Total);
+
+public record LoginRequest(string Email, string Password);
+public record TokenPair(string AccessToken, string RefreshToken, DateTimeOffset ExpiresAt);
+
+--- a/src/Shared/Shared.Infrastructure/Shared.Infrastructure.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Shared.Domain\Shared.Domain.csproj" />
+    <ProjectReference Include="..\Shared.Contracts\Shared.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.8" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.4" />
+  </ItemGroup>
+</Project>
+
+--- a/src/Shared/Shared.Infrastructure/Ef/BaseEntity.cs
+using Shared.Domain;
+
+namespace Shared.Infrastructure.Ef;
+
+public abstract class BaseEntity : Entity
+{
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+--- a/src/Shared/Shared.Infrastructure/Ef/BaseDbContext.cs
+using Microsoft.EntityFrameworkCore;
+
+namespace Shared.Infrastructure.Ef;
+
+public abstract class BaseDbContext : DbContext
+{
+    protected BaseDbContext(DbContextOptions options) : base(options) { }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var entries = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified);
+        var now = DateTimeOffset.UtcNow;
+        foreach (var e in entries)
+        {
+            if (e.CurrentValues.Properties.Any(p => p.Name == "UpdatedAt"))
+                e.CurrentValues["UpdatedAt"] = now;
+            if (e.State == EntityState.Added && e.CurrentValues.Properties.Any(p => p.Name == "CreatedAt"))
+                e.CurrentValues["CreatedAt"] = now;
+        }
+        return base.SaveChangesAsync(cancellationToken);
+    }
+}
+
+--- a/src/Shared/Shared.Infrastructure/Ef/PagedResult.cs
+namespace Shared.Infrastructure.Ef;
+
+public static class Paging
+{
+    public static async Task<(IReadOnlyList<T> Items,int Total)> ToPageAsync<T>(this IQueryable<T> q, int page, int size, CancellationToken ct = default)
+    {
+        var total = await Task.FromResult(q.Count());
+        var items = q.Skip((page-1)*size).Take(size).ToList();
+        return (items, total);
+    }
+}
+
+--- a/src/Shared/Shared.Infrastructure/Email/IEmailSender.cs
+namespace Shared.Infrastructure.Email;
+
+public interface IEmailSender
+{
+    Task SendAsync(string to, string subject, string body, CancellationToken ct = default);
+}
+
+--- a/src/Shared/Shared.Infrastructure/Email/SmtpEmailSender.cs
+using System.Net.Mail;
+using System.Net;
+using Microsoft.Extensions.Configuration;
+
+namespace Shared.Infrastructure.Email;
+
+public sealed class SmtpEmailSender(IConfiguration cfg) : IEmailSender
+{
+    public async Task SendAsync(string to, string subject, string body, CancellationToken ct = default)
+    {
+        using var client = new SmtpClient(cfg["Smtp:Host"], int.Parse(cfg["Smtp:Port"] ?? "25"));
+        if (!string.IsNullOrWhiteSpace(cfg["Smtp:User"]))
+            client.Credentials = new NetworkCredential(cfg["Smtp:User"], cfg["Smtp:Pass"]);
+        using var msg = new MailMessage(cfg["Smtp:From"] ?? "no-reply@local", to, subject, body) { IsBodyHtml = true };
+        await client.SendMailAsync(msg);
+    }
+}
+
+--- a/src/Shared/Shared.Infrastructure/Auth/JwtOptions.cs
+namespace Shared.Infrastructure.Auth;
+
+public sealed class JwtOptions
+{
+    public string Issuer { get; set; } = "";
+    public string Audience { get; set; } = "";
+    public string Key { get; set; } = "";
+    public int AccessMinutes { get; set; } = 15;
+    public int RefreshDays { get; set; } = 7;
+}
+
+--- a/src/Shared/Shared.Infrastructure/Observability/LoggingExtensions.cs
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+namespace Shared.Infrastructure.Observability;
+
+public static class LoggingExtensions
+{
+    public static void AddDefaultHealthChecks(this IServiceCollection services)
+    {
+        services.AddHealthChecks()
+            .AddCheck("self", () => HealthCheckResult.Healthy())
+            .AddCheck("ready", () => HealthCheckResult.Healthy(), tags: new[] { "ready" });
+    }
+
+    public static void MapDefaultHealthEndpoints(this WebApplication app)
+    {
+        app.MapHealthChecks("/health");
+        app.MapHealthChecks("/health/live");
+        app.MapHealthChecks("/health/ready");
+    }
+}
+
+--- a/src/Shared/Shared.Infrastructure/Mapping/MappingExtensions.cs
+using Microsoft.Extensions.DependencyInjection;
+using AutoMapper;
+
+namespace Shared.Infrastructure.Mapping;
+
+public static class MappingExtensions
+{
+    public static IServiceCollection AddAutoMapperProfiles(this IServiceCollection services, params Profile[] profiles)
+    {
+        var cfg = new MapperConfiguration(c => { foreach (var p in profiles) c.AddProfile(p); });
+        services.AddSingleton(cfg.CreateMapper());
+        return services;
+    }
+}
+
+
+# ─────────────────────────────────────────────
+# Identity.Api
+# ─────────────────────────────────────────────
+
+--- a/src/Identity.Api/Identity.Api.csproj
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.Infrastructure\Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\Shared\Shared.Contracts\Shared.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.8" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.4" />
+  </ItemGroup>
+</Project>
+
+--- a/src/Identity.Api/appsettings.json
+{
+  "ConnectionStrings": { "Db": "Host=localhost;Database=identity;Username=postgres;Password=postgres" },
+  "Jwt": { "Issuer": "${JWT_ISSUER}", "Audience": "${JWT_AUDIENCE}", "Key": "${JWT_KEY}", "AccessMinutes": 15, "RefreshDays": 7 },
+  "Smtp": { "Host": "localhost", "Port": 1025, "From": "no-reply@local" },
+  "Logging": { "LogLevel": { "Default": "Information" } }
+}
+
+--- a/src/Identity.Api/appsettings.Development.json
+{ }
+
+--- a/src/Identity.Api/NLog.config
+<?xml version="1.0" encoding="utf-8" ?>
+<nlog xmlns="http://www.nlog-project.org/schemas/NLog.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <targets>
+    <target name="console" xsi:type="Console" />
+  </targets>
+  <rules>
+    <logger name="*" minlevel="Info" writeTo="console" />
+  </rules>
+</nlog>
+
+--- a/src/Identity.Api/Program.cs
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Shared.Infrastructure.Auth;
+using Shared.Infrastructure.Observability;
+using Identity.Api.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();
+builder.Host.UseNLog();
+
+var cfg = builder.Configuration;
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+builder.Services.Configure<JwtOptions>(cfg.GetSection("Jwt"));
+
+builder.Services.AddDbContext<IdentityDbContext>(o => o.UseNpgsql(cfg.GetConnectionString("Db")));
+
+// Auth
+var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(cfg["Jwt:Key"] ?? "dev-key"));
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = cfg["Jwt:Issuer"],
+            ValidAudience = cfg["Jwt:Audience"],
+            IssuerSigningKey = key
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+builder.Services.AddDefaultHealthChecks();
+
+var app = builder.Build();
+
+app.UseSwagger();
+app.UseSwaggerUI();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapDefaultHealthEndpoints();
+
+app.Run();
+
+--- a/src/Identity.Api/Data/IdentityDbContext.cs
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Api.Data;
+
+public class IdentityDbContext(DbContextOptions<IdentityDbContext> options) : DbContext(options)
+{
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<AppRole> Roles => Set<AppRole>();
+}
+
+public class AppUser
+{
+    public Guid Id { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string Role { get; set; } = "Applicant"; // Applicant, Manager, HeadManager, Admin
+}
+
+public class AppRole
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
+--- a/src/Identity.Api/Services/PasswordService.cs
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Cryptography.KeyDerivation;
+
+namespace Identity.Api.Services;
+
+public static class PasswordService
+{
+    public static string Hash(string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = KeyDerivation.Pbkdf2(password, salt, KeyDerivationPrf.HMACSHA256, 100_000, 32);
+        return Convert.ToBase64String(salt.Concat(hash).ToArray());
+    }
+
+    public static bool Verify(string password, string stored)
+    {
+        var data = Convert.FromBase64String(stored);
+        var salt = data[..16];
+        var hash = data[16..];
+        var test = KeyDerivation.Pbkdf2(password, salt, KeyDerivationPrf.HMACSHA256, 100_000, 32);
+        return CryptographicOperations.FixedTimeEquals(test, hash);
+    }
+}
+
+--- a/src/Identity.Api/Services/JwtTokenService.cs
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Shared.Infrastructure.Auth;
+
+namespace Identity.Api.Services;
+
+public sealed class JwtTokenService(IOptions<JwtOptions> options)
+{
+    public (string access, DateTimeOffset exp) CreateAccessToken(Guid userId, string role, string email)
+    {
+        var opt = options.Value;
+        var creds = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(opt.Key)), SecurityAlgorithms.HmacSha256);
+        var now = DateTimeOffset.UtcNow;
+        var token = new JwtSecurityToken(
+            issuer: opt.Issuer,
+            audience: opt.Audience,
+            claims: new [] {
+                new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
+                new Claim(ClaimTypes.Role, role),
+                new Claim(JwtRegisteredClaimNames.Email, email)
+            },
+            notBefore: now.UtcDateTime,
+            expires: now.AddMinutes(opt.AccessMinutes).UtcDateTime,
+            signingCredentials: creds);
+        var t = new JwtSecurityTokenHandler().WriteToken(token);
+        return (t, now.AddMinutes(opt.AccessMinutes));
+    }
+}
+
+--- a/src/Identity.Api/Controllers/AuthController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Identity.Api.Data;
+using Identity.Api.Services;
+using Shared.Contracts;
+
+namespace Identity.Api.Controllers;
+
+[ApiController]
+[Route("identity")] 
+public class AuthController(IdentityDbContext db, JwtTokenService tokens) : ControllerBase
+{
+    [HttpPost("register")]
+    public async Task<IActionResult> Register([FromBody] LoginRequest req)
+    {
+        if (await db.Users.AnyAsync(u => u.Email == req.Email)) return Conflict("Email exists");
+        var u = new AppUser { Id = Guid.NewGuid(), Email = req.Email, PasswordHash = PasswordService.Hash(req.Password), FullName = req.Email };
+        db.Users.Add(u);
+        await db.SaveChangesAsync();
+        return Ok();
+    }
+
+    [HttpPost("login")]
+    public async Task<ActionResult<TokenPair>> Login([FromBody] LoginRequest req)
+    {
+        var u = await db.Users.FirstOrDefaultAsync(x => x.Email == req.Email);
+        if (u is null || !PasswordService.Verify(req.Password, u.PasswordHash)) return Unauthorized();
+        var (access, exp) = tokens.CreateAccessToken(u.Id, u.Role, u.Email);
+        return new TokenPair(access, "", exp);
+    }
+}
+
+--- a/src/Identity.Api/Controllers/AdminController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Identity.Api.Data;
+
+namespace Identity.Api.Controllers;
+
+[ApiController]
+[Route("admin/managers")] 
+public class AdminController(IdentityDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List() => Ok(await db.Users.Where(u => u.Role == "Manager" || u.Role == "HeadManager").ToListAsync());
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateManagerDto dto)
+    {
+        var user = new AppUser { Id = Guid.NewGuid(), Email = dto.Email, FullName = dto.FullName, Role = dto.IsHeadManager ? "HeadManager" : "Manager", PasswordHash = Identity.Api.Services.PasswordService.Hash(dto.TempPassword ?? Guid.NewGuid().ToString("N")) };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return Created($"/admin/managers/{user.Id}", user);
+    }
+
+    public record CreateManagerDto(string Email, string FullName, bool IsHeadManager, string? TempPassword);
+}
+
+
+# ─────────────────────────────────────────────
+# Catalog.Api
+# ─────────────────────────────────────────────
+
+--- a/src/Catalog.Api/Catalog.Api.csproj
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.Infrastructure\Shared.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.4" />
+  </ItemGroup>
+</Project>
+
+--- a/src/Catalog.Api/appsettings.json
+{ "ConnectionStrings": { "Db": "Host=localhost;Database=catalog;Username=postgres;Password=postgres" },
+  "Jobs": { "CatalogSync": { "Cron": "0 0 3 * * ?" } },
+  "External1C": { "BaseUrl": "https://1c-mockup.kreosoft.space", "User": "student", "Pass": "ny6gQnyn4ecbBrP9l1Fz" } }
+
+--- a/src/Catalog.Api/Program.cs
+using Microsoft.EntityFrameworkCore;
+using Quartz;
+using Shared.Infrastructure.Observability;
+using Catalog.Api.Data;
+using Catalog.Api.Jobs;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();
+builder.Host.UseNLog();
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+builder.Services.AddDbContext<CatalogDbContext>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
+
+// Quartz job
+builder.Services.AddQuartz(q =>
+{
+    q.UseMicrosoftDependencyInjectionJobFactory();
+    var jobKey = new JobKey("CatalogSync");
+    q.AddJob<CatalogSyncJob>(opts => opts.WithIdentity(jobKey));
+    q.AddTrigger(t => t
+        .ForJob(jobKey)
+        .WithIdentity("CatalogSync-trigger")
+        .WithCronSchedule(builder.Configuration["Jobs:CatalogSync:Cron"] ?? "0 0 3 * * ?"));
+});
+builder.Services.AddQuartzHostedService();
+
+builder.Services.AddDefaultHealthChecks();
+
+var app = builder.Build();
+app.UseSwagger();
+app.UseSwaggerUI();
+app.MapControllers();
+app.MapDefaultHealthEndpoints();
+app.Run();
+
+--- a/src/Catalog.Api/Data/CatalogDbContext.cs
+using Microsoft.EntityFrameworkCore;
+
+namespace Catalog.Api.Data;
+
+public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
+{
+    public DbSet<Faculty> Faculties => Set<Faculty>();
+    public DbSet<EducationLevel> EducationLevels => Set<EducationLevel>();
+    public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
+    public DbSet<ProgramEntity> Programs => Set<ProgramEntity>();
+}
+
+public class Faculty { public Guid Id { get; set; } public string Name { get; set; } = string.Empty; }
+public class EducationLevel { public Guid Id { get; set; } public string Name { get; set; } = string.Empty; }
+public class DocumentType { public Guid Id { get; set; } public string Name { get; set; } = string.Empty; public Guid BelongsToLevelId { get; set; } }
+public class ProgramEntity { public Guid Id { get; set; } public string Name { get; set; } = string.Empty; public string Code { get; set; } = string.Empty; public Guid FacultyId { get; set; } public Guid EducationLevelId { get; set; } public string StudyForm { get; set; } = "Full-time"; public string Language { get; set; } = "English"; }
+
+--- a/src/Catalog.Api/Controllers/FacultiesController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Catalog.Api.Data;
+
+namespace Catalog.Api.Controllers;
+
+[ApiController]
+[Route("catalog/faculties")]
+public class FacultiesController(CatalogDbContext db) : ControllerBase
+{
+    [HttpGet] public async Task<IActionResult> Get() => Ok(await db.Faculties.AsNoTracking().ToListAsync());
+}
+
+--- a/src/Catalog.Api/Controllers/ProgramsController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Catalog.Api.Data;
+
+namespace Catalog.Api.Controllers;
+
+[ApiController]
+[Route("catalog/programs")]
+public class ProgramsController(CatalogDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Get([FromQuery] Guid? facultyId, [FromQuery] Guid? levelId, [FromQuery] string? q)
+    {
+        var query = db.Programs.AsQueryable();
+        if (facultyId.HasValue) query = query.Where(p => p.FacultyId == facultyId);
+        if (levelId.HasValue) query = query.Where(p => p.EducationLevelId == levelId);
+        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(p => p.Name.ToLower().Contains(q.ToLower()) || p.Code.ToLower().Contains(q.ToLower()));
+        return Ok(await query.AsNoTracking().ToListAsync());
+    }
+}
+
+--- a/src/Catalog.Api/Controllers/EducationLevelsController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Catalog.Api.Data;
+
+namespace Catalog.Api.Controllers;
+
+[ApiController]
+[Route("catalog/education-levels")]
+public class EducationLevelsController(CatalogDbContext db) : ControllerBase
+{
+    [HttpGet] public async Task<IActionResult> Get() => Ok(await db.EducationLevels.AsNoTracking().ToListAsync());
+}
+
+--- a/src/Catalog.Api/Controllers/DocumentTypesController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Catalog.Api.Data;
+
+namespace Catalog.Api.Controllers;
+
+[ApiController]
+[Route("catalog/document-types")]
+public class DocumentTypesController(CatalogDbContext db) : ControllerBase
+{
+    [HttpGet] public async Task<IActionResult> Get() => Ok(await db.DocumentTypes.AsNoTracking().ToListAsync());
+}
+
+--- a/src/Catalog.Api/Jobs/CatalogSyncJob.cs
+using Quartz;
+
+namespace Catalog.Api.Jobs;
+
+public class CatalogSyncJob : IJob
+{
+    public Task Execute(IJobExecutionContext context)
+    {
+        // TODO: call external service with Basic Auth and upsert into CatalogDbContext
+        Console.WriteLine($"[CatalogSyncJob] {DateTimeOffset.UtcNow}");
+        return Task.CompletedTask;
+    }
+}
+
+
+# ─────────────────────────────────────────────
+# Admissions.Api
+# ─────────────────────────────────────────────
+
+--- a/src/Admissions.Api/Admissions.Api.csproj
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.Infrastructure\Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\Shared\Shared.Contracts\Shared.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.4" />
+  </ItemGroup>
+</Project>
+
+--- a/src/Admissions.Api/appsettings.json
+{ "ConnectionStrings": { "Db": "Host=localhost;Database=admissions;Username=postgres;Password=postgres" },
+  "Admissions": { "MaxSelectedPrograms": 5 },
+  "Smtp": { "Host": "localhost", "Port": 1025, "From": "no-reply@local" } }
+
+--- a/src/Admissions.Api/Program.cs
+using Microsoft.EntityFrameworkCore;
+using Shared.Infrastructure.Observability;
+using Admissions.Api.Data;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();
+builder.Host.UseNLog();
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+builder.Services.AddDbContext<AdmissionsDbContext>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
+
+builder.Services.AddDefaultHealthChecks();
+
+var app = builder.Build();
+app.UseSwagger();
+app.UseSwaggerUI();
+app.MapControllers();
+app.MapDefaultHealthEndpoints();
+app.Run();
+
+--- a/src/Admissions.Api/Domain/Enums.cs
+namespace Admissions.Api.Domain;
+
+public enum AdmissionStatus { Created, UnderReview, Confirmed, Rejected, Closed }
+public enum NotificationStatus { Queued, Sent, Failed }
+
+--- a/src/Admissions.Api/Domain/Entities.cs
+namespace Admissions.Api.Domain;
+
+public class Applicant { public Guid Id { get; set; } public string FullName { get; set; } = string.Empty; public string Email { get; set; } = string.Empty; public ICollection<Document> Documents { get; set; } = new List<Document>(); public ApplicantAdmission? Admission { get; set; } }
+public class ApplicantAdmission { public Guid Id { get; set; } public Guid ApplicantId { get; set; } public AdmissionStatus Status { get; set; } = AdmissionStatus.Created; public Guid? AssignedManagerId { get; set; } public ICollection<AdmissionProgram> SelectedPrograms { get; set; } = new List<AdmissionProgram>(); }
+public abstract class Document { public Guid Id { get; set; } public Guid ApplicantId { get; set; } public ICollection<FileScan> Scans { get; set; } = new List<FileScan>(); }
+public class Passport : Document { public string Number { get; set; } = string.Empty; }
+public class EducationDocument : Document { public Guid EducationLevelId { get; set; } public Guid EducationDocumentTypeId { get; set; } public string Institution { get; set; } = string.Empty; }
+public class FileScan { public Guid Id { get; set; } public Guid DocumentId { get; set; } public string FileName { get; set; } = string.Empty; public string ContentType { get; set; } = string.Empty; public string StoragePath { get; set; } = string.Empty; public long Length { get; set; } public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow; }
+public class AdmissionProgram { public Guid Id { get; set; } public Guid ApplicantAdmissionId { get; set; } public Guid ProgramId { get; set; } public int Priority { get; set; } }
+public class Notification { public Guid Id { get; set; } public string Email { get; set; } = string.Empty; public string Subject { get; set; } = string.Empty; public string Body { get; set; } = string.Empty; public NotificationStatus Status { get; set; } = NotificationStatus.Queued; public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow; public DateTimeOffset? SentAt { get; set; } }
+
+--- a/src/Admissions.Api/Data/AdmissionsDbContext.cs
+using Microsoft.EntityFrameworkCore;
+using Admissions.Api.Domain;
+
+namespace Admissions.Api.Data;
+
+public class AdmissionsDbContext(DbContextOptions<AdmissionsDbContext> options) : DbContext(options)
+{
+    public DbSet<Applicant> Applicants => Set<Applicant>();
+    public DbSet<ApplicantAdmission> Admissions => Set<ApplicantAdmission>();
+    public DbSet<Document> Documents => Set<Document>();
+    public DbSet<Passport> Passports => Set<Passport>();
+    public DbSet<EducationDocument> EducationDocuments => Set<EducationDocument>();
+    public DbSet<FileScan> FileScans => Set<FileScan>();
+    public DbSet<AdmissionProgram> AdmissionPrograms => Set<AdmissionProgram>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Document>().HasDiscriminator<string>("DocType")
+            .HasValue<Passport>("Passport")
+            .HasValue<EducationDocument>("Education");
+
+        b.Entity<Applicant>()
+            .HasOne(a => a.Admission)
+            .WithOne()
+            .HasForeignKey<ApplicantAdmission>(x => x.ApplicantId);
+
+        b.Entity<AdmissionProgram>()
+            .HasIndex(x => new { x.ApplicantAdmissionId, x.Priority }).IsUnique();
+    }
+}
+
+--- a/src/Admissions.Api/Services/BusinessRules.cs
+using Admissions.Api.Data;
+using Admissions.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Admissions.Api.Services;
+
+public class BusinessRules(AdmissionsDbContext db, IConfiguration cfg)
+{
+    public async Task AddSelectedProgram(Guid admissionId, Guid programId)
+    {
+        var admission = await db.Admissions.Include(a => a.SelectedPrograms)
+                                           .Include(a => a.Applicant).ThenInclude(a => a.Documents)
+                                           .FirstAsync(a => a.Id == admissionId);
+        if (admission.Status == AdmissionStatus.Closed) throw new InvalidOperationException("Admission closed");
+        var max = int.Parse(cfg["Admissions:MaxSelectedPrograms"] ?? "5");
+        if (admission.SelectedPrograms.Count >= max) throw new InvalidOperationException($"Max {max} programs reached");
+        var nextPriority = (admission.SelectedPrograms.Count == 0 ? 1 : admission.SelectedPrograms.Max(p => p.Priority) + 1);
+        admission.SelectedPrograms.Add(new AdmissionProgram { Id = Guid.NewGuid(), ApplicantAdmissionId = admissionId, ProgramId = programId, Priority = nextPriority });
+        await db.SaveChangesAsync();
+    }
+}
+
+--- a/src/Admissions.Api/Services/NotificationQueue.cs
+using Admissions.Api.Data;
+using Admissions.Api.Domain;
+
+namespace Admissions.Api.Services;
+
+public class NotificationQueue(AdmissionsDbContext db)
+{
+    public async Task EnqueueAsync(string email, string subject, string body)
+    {
+        db.Notifications.Add(new Notification { Id = Guid.NewGuid(), Email = email, Subject = subject, Body = body });
+        await db.SaveChangesAsync();
+    }
+}
+
+--- a/src/Admissions.Api/Controllers/ApplicantController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Admissions.Api.Data;
+
+namespace Admissions.Api.Controllers;
+
+[ApiController]
+[Route("applicant")] 
+public class ApplicantController(AdmissionsDbContext db) : ControllerBase
+{
+    [HttpGet("profile/{id}")]
+    public async Task<IActionResult> GetProfile(Guid id)
+    {
+        var a = await db.Applicants.Include(x=>x.Admission).FirstOrDefaultAsync(x=>x.Id==id);
+        return a is null ? NotFound() : Ok(a);
+    }
+}
+
+--- a/src/Admissions.Api/Controllers/DocumentsController.cs
+using Microsoft.AspNetCore.Mvc;
+using Admissions.Api.Data;
+using Admissions.Api.Domain;
+
+namespace Admissions.Api.Controllers;
+
+[ApiController]
+[Route("documents")] 
+public class DocumentsController(AdmissionsDbContext db) : ControllerBase
+{
+    [HttpPut("passport/{applicantId}")]
+    public async Task<IActionResult> UpsertPassport(Guid applicantId, [FromBody] Passport p)
+    {
+        p.ApplicantId = applicantId;
+        var existing = db.Passports.FirstOrDefault(x => x.ApplicantId == applicantId);
+        if (existing is null) db.Passports.Add(p); else db.Entry(existing).CurrentValues.SetValues(p);
+        await db.SaveChangesAsync();
+        return Ok(p);
+    }
+}
+
+--- a/src/Admissions.Api/Controllers/SelectedProgramsController.cs
+using Microsoft.AspNetCore.Mvc;
+using Admissions.Api.Services;
+
+namespace Admissions.Api.Controllers;
+
+[ApiController]
+[Route("admissions/selected-programs")]
+public class SelectedProgramsController(BusinessRules rules) : ControllerBase
+{
+    [HttpPost("{admissionId}")]
+    public async Task<IActionResult> Add(Guid admissionId, [FromBody] AddDto dto)
+    { await rules.AddSelectedProgram(admissionId, dto.ProgramId); return NoContent(); }
+
+    public record AddDto(Guid ProgramId);
+}
+
+--- a/src/Admissions.Api/Controllers/StaffAdmissionsController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Admissions.Api.Data;
+
+namespace Admissions.Api.Controllers;
+
+[ApiController]
+[Route("staff/admissions")] 
+public class StaffAdmissionsController(AdmissionsDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] string? q)
+    {
+        var query = db.Admissions.Include(a=>a.SelectedPrograms).Include(a=>a.Applicant).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(a => a.Applicant.FullName.ToLower().Contains(q.ToLower()));
+        var list = await query.AsNoTracking().ToListAsync();
+        return Ok(list);
+    }
+}
+
+
+# ─────────────────────────────────────────────
+# Notifications.Worker (optional)
+# ─────────────────────────────────────────────
+
+--- a/src/Notifications.Worker/Notifications.Worker.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.Infrastructure\Shared.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
+
+--- a/src/Notifications.Worker/appsettings.json
+{ "Smtp": { "Host": "localhost", "Port": 1025, "From": "no-reply@local" } }
+
+--- a/src/Notifications.Worker/Program.cs
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Shared.Infrastructure.Email;
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.Logging.ClearProviders();
+builder.Host.UseNLog();
+
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddHostedService<NotificationDispatcher>();
+
+var app = builder.Build();
+await app.RunAsync();
+
+--- a/src/Notifications.Worker/Services/EmailSender.cs
+// uses Shared.Infrastructure.Email.SmtpEmailSender via DI
+
+--- a/src/Notifications.Worker/Services/NotificationDispatcher.cs
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Notifications.Worker.Services;
+
+public class NotificationDispatcher(ILogger<NotificationDispatcher> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            log.LogInformation("Polling notifications...");
+            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+        }
+    }
+}
+
+
+# ─────────────────────────────────────────────
+# Tests (placeholders)
+# ─────────────────────────────────────────────
+
+--- a/tests/Identity.Tests/Identity.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit" Version="2.9.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>
+
+--- a/tests/Admissions.Tests/Admissions.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit" Version="2.9.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>
+
+--- a/tests/Catalog.Tests/Catalog.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit" Version="2.9.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>
